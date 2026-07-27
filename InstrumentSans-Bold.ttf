@@ -1,0 +1,63 @@
+const API_BASE = 'https://data-api.polymarket.com';
+
+const headers = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-headers': 'content-type, accept',
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store'
+};
+
+exports.handler = async function handler(event) {
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+
+  if (event.httpMethod !== 'GET') {
+    return {
+      statusCode: 405,
+      headers,
+      body: JSON.stringify({ error: '只支持 GET 请求' })
+    };
+  }
+
+  try {
+    const params = event.queryStringParameters || {};
+    const path = params.path || '';
+
+    if (!/^\/(positions|activity|trades)$/.test(path)) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({ error: '接口路径不在允许范围内' })
+      };
+    }
+
+    const url = new URL(API_BASE + path);
+    Object.keys(params).forEach((key) => {
+      if (key !== 'path' && params[key] !== undefined && params[key] !== null && params[key] !== '') {
+        url.searchParams.set(key, params[key]);
+      }
+    });
+
+    const response = await fetch(url.toString(), {
+      headers: { accept: 'application/json' }
+    });
+    const text = await response.text();
+
+    return {
+      statusCode: response.status,
+      headers,
+      body: text
+    };
+  } catch (error) {
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({
+        error: '代理请求失败',
+        message: error && error.message ? error.message : String(error)
+      })
+    };
+  }
+};
